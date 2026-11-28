@@ -42,6 +42,20 @@ docs/specs/features/<feature-name>/
 
 **When to write each file:** at the end of the phase, once the user has signed off. Keep them concise — they are a record of decisions, not a narrative retelling of the conversation.
 
+**`01-brainstorm.md` must always begin with a linked-issue line**, written whether or not a brainstorm conversation actually took place:
+
+```markdown
+**Linked issue:** #N — <full GitHub issue URL>
+```
+
+or, if no issue is linked:
+
+```markdown
+**Linked issue:** none
+```
+
+This line is the canonical reference for the issue throughout all later phases.
+
 **`progress.md`** is written continuously during implementation (Phase 5 onward). Only log things worth knowing after the fact — not every file touched. Record:
 
 - **Decisions** — non-obvious choices made during implementation and why
@@ -71,6 +85,11 @@ Before starting any feature work, ensure the project is in a clean, up-to-date s
 1. **Clean install** — run `npm ci` to reset dependencies to the lockfile. In a monorepo (workspace root), always run this from the root, not from inside a package directory.
 2. **Check for a newer `@commonkads/dev-workflow`** — run `npm outdated @commonkads/dev-workflow`. If a newer version is available, install it immediately: `npm install @commonkads/dev-workflow@latest`. This overwrites the workflow docs in `docs/` with the latest versions and patches `CLAUDE.md` as needed.
 3. **Confirm you are on `main` and it is up to date** — run `git checkout main && git pull` before creating the feature branch.
+4. **Link a GitHub issue** — ask: "Is this feature tracked by a GitHub issue? If so, provide the issue number." If yes:
+   - Resolve the full issue URL with `gh issue view <N> --json url --jq '.url'`.
+   - Apply the `in-progress` label: `gh issue edit <N> --add-label "in-progress"`. If the label does not exist, create it first: `gh label create "in-progress" --color "0075ca" --description "Work is actively underway" --force`, then apply it.
+   - Hold the issue number and URL in memory — they are recorded in `01-brainstorm.md` at the end of Phase 1.
+   - If no issue is linked, record `none` for the same field.
 
 > "Running pre-flight: clean install, checking for workflow updates, confirming main is current."
 
@@ -151,7 +170,7 @@ Work task by task, marking each done as you go. No scope creep — if new work s
 
 ## Phase 6 — Review
 
-**Model: `claude-sonnet-5-5`** — use Sonnet, not Haiku. Review requires careful reasoning about edge cases, security implications, and subtle requirement gaps. Haiku is optimised for fast execution and misses nuanced issues; Opus is thorough but expensive for a task that runs once per feature. Sonnet provides the right balance of analytical depth and cost.
+**Model: `claude-sonnet-5-5`** — use Sonnet, not Haiku. Review requires careful reasoning about edge cases, security implications, and subtle requirement gaps. Haiku is optimized for fast execution and misses nuanced issues; Opus is thorough but expensive for a task that runs once per feature. Sonnet provides the right balance of analytical depth and cost.
 
 Review the diff against three lenses — requirements, security, and documentation. The review focuses on **what changed**; existing code is used only as context, not as a target.
 
@@ -177,15 +196,15 @@ Reading the feature's own design and task documents biases the review toward wha
 1. **Get the diff** — run `git diff main...HEAD` to see all changes on the feature branch.
 2. **Requirements check** — read `docs/specs/features/<feature-name>/02-requirements.md` and, if present, `docs/specs/requirements.md`. For each in-scope item, verify the changed code satisfies it. Flag any requirement that is missing or only partially met.
 3. **Security check** — scan the changed lines for common issues: injection vulnerabilities (SQL, command, path traversal), unsafe use of user-supplied input, secrets or credentials in code, broken access control, insecure defaults, missing input validation at system boundaries.
-4. **Documentation check** — verify that changed public interfaces, non-obvious logic, and new configuration options are adequately documented (types, inline comments for the *why*, updated `docs/` files if behaviour changed).
+4. **Documentation check** — verify that changed public interfaces, non-obvious logic, and new configuration options are adequately documented (types, inline comments for the *why*, updated `docs/` files if behavior changed).
 
 ### Findings format
 
-Categorise each finding as one of:
+Categorize each finding as one of:
 
 | Category | Meaning |
 |---|---|
-| `blocker` | Must be fixed before proceeding — incorrect behaviour, security risk, or unmet requirement |
+| `blocker` | Must be fixed before proceeding — incorrect behavior, security risk, or unmet requirement |
 | `advisory` | Recommended improvement — does not block the phase but should be addressed soon |
 
 For each finding, record:
@@ -225,21 +244,14 @@ Also update `README.md` in the project root:
 - Add or update bullet points in the **Features** section to reflect user-visible changes introduced by the feature; keep the same terse, benefit-focused style as the existing bullets
 
 Also update the living system docs at `docs/specs/`:
-- **`requirements.md`** — add or extend sections to reflect new endpoints, UI behaviour, or constraints introduced by the feature; do not duplicate the feature's own `02-requirements.md`, just integrate the net-new facts into the existing document structure
+- **`requirements.md`** — add or extend sections to reflect new endpoints, UI behavior, or constraints introduced by the feature; do not duplicate the feature's own `02-requirements.md`, just integrate the net-new facts into the existing document structure
 - **`design.md`** — add or extend sections to reflect new files, components, data flows, or architectural decisions; keep the same level of detail as the surrounding prose
-
-### Changeset (published packages only)
-
-If the project is published to GitHub Packages, run `npx changeset` and commit the generated file (`.changeset/<slug>.md`) alongside the other changes in this phase. The changeset prompts for:
-- **Bump type** — `patch` (bug fix), `minor` (new feature, backwards-compatible), or `major` (breaking change)
-- **Summary** — one line written for consumers of the package
-
-Skip this if the project is not a published package.
 
 ### CHANGELOG
 
 Also update `CHANGELOG.md` in the project root:
-- Determine the next version number (increment minor for new features, patch for fixes)
+- Determine the next version number (increment minor for new features, patch for fixes) for the package
+- Bump the package to this next version.
 - Prepend a new version entry in reverse-chronological order with the format `## [x.y.z] — YYYY-MM-DD`
 - Under the entry, write a short bullet list of user-visible changes (not file names — what the user gains)
 - Add a link to the feature's `07-changes.md` for full details
@@ -288,10 +300,19 @@ Do not include a Co-Authored-By phrase.
 
 Only create a PR when the user says it's ready. Do not add any model co-authoring phrases. Draft a PR description with summary and test plan, then ask before pushing.
 
+Read `docs/specs/features/<feature-name>/01-brainstorm.md` to retrieve the linked issue reference. If the linked issue is not `none`, append a closing reference as the last line of the PR body:
+
+```
+Closes #N
+```
+
+GitHub uses this to automatically close the issue and move it to **Done** when the PR is merged.
+
 > "Ready to open a PR? Here's the draft:
 > **Title:** [title]
 > **Summary:** [bullets]
 > **Test plan:** [checklist]
+> [Closes #N — if linked]
 > Shall I push the branch and open it?"
 
 After the PR is opened:
@@ -314,16 +335,9 @@ After the PR is opened:
 
 ## Phase 10 — Release
 
-**Only applies to packages published to GitHub Packages.** Skip this phase for apps, services, or packages that are not published. If no changeset was added in Phase 7, there is nothing to release.
+**Only applies to packages published to GitHub Packages.** Skip this phase for apps, services, or packages that are not published.
 
-When the feature PR merged to `main` (Phase 9), the release workflow detected the changeset file and opened a pull request titled **"chore: version packages"**. That PR:
-- Bumps the version in `package.json` according to the changeset bump type
-- Updates `CHANGELOG.md` with the changeset summary
-- Deletes the consumed changeset file
-
-Present the Version PR URL to the user and ask them to merge it. Do not merge it yourself.
-
-Once the user confirms the merge, the release workflow runs once more, finds no pending changeset files, and publishes the new version to GitHub Packages.
+When the feature PR merges to `main`, the Release workflow runs automatically. It publishes the version in `package.json` to GitHub Packages — provided that version has not already been published. No manual step is required.
 
 Confirm the publish succeeded by checking the Actions run or running:
 
@@ -331,8 +345,7 @@ Confirm the publish succeeded by checking the Actions run or running:
 npm view @commonkads/<package-name> version --registry https://npm.pkg.github.com
 ```
 
-> "The Version PR is ready: [PR URL]
-> Please merge it when ready — merging will trigger the publish to GitHub Packages."
+> "Release workflow passed ✓ — `@commonkads/<package-name>@<version>` is published."
 
 [↑ Back to top](#feature-development-workflow)
 
@@ -346,6 +359,7 @@ Once merge is confirmed:
 
 1. Check out the main branch: `git checkout main && git pull`
 2. Confirm the local feature branch to delete, then ask the user before deleting it: `git branch -d feature/<name>`
+3. **Verify the linked issue is closed** — read `docs/specs/features/<feature-name>/01-brainstorm.md` to get the linked issue number. If it is not `none`, run `gh issue view <N> --json state --jq '.state'`. If the state is not `CLOSED`, close it manually: `gh issue close <N>` and remove the `in-progress` label: `gh issue edit <N> --remove-label "in-progress"`.
 
 > "PR #[number] is merged. I'll switch to `main` and pull the latest.
 > Can I delete the local branch `feature/<name>`?"
