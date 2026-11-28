@@ -6,8 +6,10 @@ import {
   LocalFileStore,
   RuntimeContext,
   RuntimeEngine,
-  loadDomainManifest,
-  loadTaskFromManifest,
+  loadKnowledgeModel,
+  discoverTaskPaths,
+  loadTaskDefinition,
+  loadTaskFromTaskDefinition,
   type ICatalog,
 } from '@commonkads/engine';
 
@@ -36,8 +38,11 @@ export async function runTests(options: RunTestsOptions): Promise<TestCaseResult
 
   if (testFiles.length === 0) return [];
 
-  const manifest = loadDomainManifest(knowledgeRoot);
-  const task = loadTaskFromManifest(manifest);
+  const manifest = loadKnowledgeModel(knowledgeRoot);
+  const taskPaths = discoverTaskPaths(manifest, knowledgeRoot);
+  if (taskPaths.length === 0) return [];
+  const taskDef = loadTaskDefinition(taskPaths[0]);
+  const task = loadTaskFromTaskDefinition(taskDef, knowledgeRoot, manifest.imports);
   const fileStore = new LocalFileStore(knowledgeRoot);
   const catalog: ICatalog = {
     getTask: async (_id: string) => task,
