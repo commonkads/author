@@ -1,0 +1,17 @@
+name: simple-assessment
+goal: "Assess a single numeric value."
+roles:
+  input: [case-data]
+  output: [assessment-result]
+template: assessment-with-abstraction
+role-mappings:
+  ontology: ontology.yml
+  norms: norms.yml
+  abstraction: abstraction.md
+  evaluation: evaluation.md
+input:
+  type: object
+  required: [value]
+  properties:
+    value:
+      type: number
